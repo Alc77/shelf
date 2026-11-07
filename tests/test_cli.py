@@ -34,6 +34,59 @@ class ListCommandTest(ShelfTestCase):
         ])
 
 
+class ListStatusFilterTest(ShelfTestCase):
+    def add_three_books(self):
+        self.shelf("add", "Dune", "Frank Herbert")
+        self.shelf("add", "Kindred", "Octavia E. Butler", "--status", "reading")
+        self.shelf("add", "Hyperion", "Dan Simmons", "--status", "reading")
+
+    def test_status_filter_shows_only_matching_books_in_order(self):
+        self.add_three_books()
+
+        result = self.shelf("list", "--status", "reading")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "#2 [reading] Kindred by Octavia E. Butler",
+            "#3 [reading] Hyperion by Dan Simmons",
+        ])
+
+    def test_no_match_prints_a_message_to_stdout(self):
+        self.add_three_books()
+
+        result = self.shelf("list", "--status", "done")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "No books with status done.\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_no_match_on_an_empty_shelf(self):
+        result = self.shelf("list", "--status", "to-read")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "No books with status to-read.\n")
+
+    def test_an_invalid_status_is_a_usage_error(self):
+        self.add_three_books()
+
+        result = self.shelf("list", "--status", "bogus")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(
+            result.stderr,
+            "shelf: error: invalid status 'bogus' (choose from to-read, reading, done)\n",
+        )
+
+    def test_list_without_status_still_shows_every_book(self):
+        self.add_three_books()
+
+        result = self.shelf("list")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.stdout.splitlines()), 3)
+
+
 class StartAndFinishCommandTest(ShelfTestCase):
     def test_start_then_finish_a_book(self):
         self.shelf("add", "Dune", "Frank Herbert")
